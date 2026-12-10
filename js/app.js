@@ -8,7 +8,7 @@
  */
 
 import { FaceLandmarker, FilesetResolver } from '../assets/mediapipe/vision_bundle.mjs';
-import { FocusPostureAnalyzer, PRESET_THRESHOLDS, ALERT_META } from './analyzer.js';
+import { FocusPostureAnalyzer, PRESET_THRESHOLDS, POSTURE_ALERT_KEYS, ALERT_META } from './analyzer.js';
 import { DemoSimulator } from './demo.js';
 import { FocusTrendChart, downloadReportPng } from './charts.js';
 import { loadHistory, saveHistoryRecord, clearHistory } from './storage.js';
@@ -435,18 +435,19 @@ function drawAttitudeHud(analysis) {
 }
 
 function renderBreakdown() {
-  const keys = ['SLOUCH', 'TOO_CLOSE', 'TILT', 'DROWSY', 'YAWN', 'DISTRACTED'];
-  const total = analyzer.stats.alertCount;
+  const keys = POSTURE_ALERT_KEYS;
+  const total = keys.reduce((sum, k) => sum + (analyzer.stats.byType[k] || 0), 0);
+  const absentCount = analyzer.stats.byType.ABSENT || 0;
 
   let maxCount = 0;
-  let topLabel = '暂无异常';
+  let topLabel = absentCount > 0 ? `暂无体态异常 · 离座 ${absentCount} 次` : '暂无异常';
 
   dom.breakdownList.innerHTML = keys.map((k) => {
     const count = analyzer.stats.byType[k] || 0;
     const meta = ALERT_META[k];
     if (count > maxCount) {
       maxCount = count;
-      topLabel = `高频项：${meta.label}`;
+      topLabel = absentCount > 0 ? `高频项：${meta.label} · 离座 ${absentCount} 次` : `高频项：${meta.label}`;
     }
     const pct = total > 0 ? Math.round((count / total) * 100) : 0;
     return `
@@ -606,13 +607,14 @@ function buildCurrentReport() {
 
 function openReportModal() {
   latestReport = buildCurrentReport();
+  const absentSuffix = latestReport.absentCount > 0 ? ` · 离座记录：${latestReport.absentCount} 次（不计入六类占比）` : '';
   dom.reportBody.innerHTML = `
-    <div class="hint-text">生成时间：${latestReport.generatedAt} · 监测模式：${latestReport.modeLabel}</div>
+    <div class="hint-text">生成时间：${latestReport.generatedAt} · 监测模式：${latestReport.modeLabel}${absentSuffix}</div>
     <div class="report-kpis">
       <div class="kpi-box"><span>监测时长</span><strong>${latestReport.durationText}</strong></div>
       <div class="kpi-box"><span>平均专注分</span><strong>${latestReport.avgScore}</strong></div>
       <div class="kpi-box"><span>专注保持率</span><strong>${latestReport.focusRate}%</strong></div>
-      <div class="kpi-box"><span>异常提醒</span><strong>${latestReport.alertCount} 次</strong></div>
+      <div class="kpi-box"><span>体态/疲劳提醒</span><strong>${latestReport.alertCount} 次</strong></div>
     </div>
     <div class="report-advice">
       <strong>AI 个性化护眼护颈建议：</strong>
@@ -624,6 +626,7 @@ function openReportModal() {
 
 function downloadReportTxt() {
   if (!latestReport) return;
+  const breakdownTotal = latestReport.breakdown.reduce((sum, b) => sum + b.count, 0);
   const lines = [
     '================================================',
     '  FocusGuard AI v4.0 学习专注度与坐姿健康报告',
@@ -633,10 +636,14 @@ function downloadReportTxt() {
     `监测时长：${latestReport.durationText}`,
     `平均专注评分：${latestReport.avgScore} / 100`,
     `专注保持率：${latestReport.focusRate}%`,
-    `异常提醒总计：${latestReport.alertCount} 次`,
+    `体态与疲劳异常提醒总计：${latestReport.alertCount} 次`,
+    `离开座位状态记录：${latestReport.absentCount || 0} 次（单独计数，不计入六类占比）`,
     '',
-    '【异常分类统计】',
-    ...latestReport.breakdown.map((b) => `- ${b.label}：${b.count} 次`),
+    '【六类体态与疲劳异常统计】',
+    ...latestReport.breakdown.map((b) => {
+      const pct = breakdownTotal > 0 ? Math.round((b.count / breakdownTotal) * 100) : 0;
+      return `- ${b.label}：${b.count} 次（${pct}%）`;
+    }),
     '',
     '【AI 健康建议】',
     ...latestReport.suggestions.map((s, i) => `${i + 1}. ${s}`),

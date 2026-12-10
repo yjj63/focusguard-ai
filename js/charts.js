@@ -153,7 +153,7 @@ export function downloadReportPng(report) {
     { label: '监测总时长', val: report.durationText, color: '#38bdf8' },
     { label: '平均专注评分', val: `${report.avgScore} 分`, color: '#34d399' },
     { label: '专注保持率', val: `${report.focusRate}%`, color: '#a78bfa' },
-    { label: '异常提醒总计', val: `${report.alertCount} 次`, color: '#fbbf24' },
+    { label: '体态/疲劳提醒', val: `${report.alertCount} 次`, color: '#fbbf24' },
   ];
 
   cards.forEach((c, i) => {
@@ -175,27 +175,35 @@ export function downloadReportPng(report) {
     ctx.fillText(c.val, x + 18, y + 76);
   });
 
-  // 异常分布统计
+  // 异常分布统计（六类体态/疲劳异常占比；离座状态单独标注，不计入六类分母）
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
   ctx.fillText('异常事件分类统计', 44, 270);
 
+  if (report.absentCount > 0) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '13px "Microsoft YaHei", sans-serif';
+    ctx.fillText(`（另记录离开座位 ${report.absentCount} 次，不计入六类占比）`, 204, 270);
+  }
+
   const items = report.breakdown;
+  const breakdownTotal = items.reduce((sum, it) => sum + it.count, 0);
   items.forEach((item, idx) => {
     const col = idx % 2;
     const row = Math.floor(idx / 2);
     const x = 44 + col * 415;
     const y = 294 + row * 48;
 
+    const pct = breakdownTotal > 0 ? Math.round((item.count / breakdownTotal) * 100) : 0;
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '14px "Microsoft YaHei", sans-serif';
-    ctx.fillText(`${item.label}：${item.count} 次`, x, y + 14);
+    ctx.fillText(`${item.label}：${item.count} 次（${pct}%）`, x, y + 14);
 
     ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
     roundRect(ctx, x, y + 22, 370, 10, 5);
     ctx.fill();
 
-    const ratio = report.alertCount > 0 ? item.count / report.alertCount : 0;
+    const ratio = breakdownTotal > 0 ? item.count / breakdownTotal : 0;
     ctx.fillStyle = item.color;
     if (ratio > 0) {
       roundRect(ctx, x, y + 22, Math.max(12, 370 * ratio), 10, 5);

@@ -1,7 +1,7 @@
 /**
  * FocusGuard AI 核心视觉姿态与专注度分析模块（v4.0 正式版）
  * 核心特性：
- * 1. 基于 MediaPipe 478 维 3D 人脸关键点直接解算 Pitch / Yaw / Roll（无矩阵行列主序与符号歧义）
+ * 1. 基于 MediaPipe 478 个 3D 人脸关键点直接解算 Pitch / Yaw / Roll（无矩阵行列主序与符号歧义）
  * 2. 自动初始坐姿校准（兼容手机近距自拍与电脑桌面距离，防止未校准时误报“离屏过近”挡住其他提醒）
  * 3. 自适应个人睁眼基线 EAR + 深度网络 Blendshape 融合闭眼检测（戴镜/摘镜均稳定、不误报）
  * 4. 公平多异常仲裁机制（高危疲劳优先，其余异常按超标严重程度动态优先展示）
@@ -36,6 +36,15 @@ export const PRESET_THRESHOLDS = {
     postureMs: 850,
   },
 };
+
+export const POSTURE_ALERT_KEYS = [
+  'SLOUCH',
+  'TOO_CLOSE',
+  'TILT',
+  'DROWSY',
+  'YAWN',
+  'DISTRACTED',
+];
 
 export const ALERT_META = {
   SLOUCH: { label: '低头驼背', color: '#f59e0b', speech: '检测到低头驼背，请抬头挺胸' },
@@ -115,11 +124,12 @@ export class FocusPostureAnalyzer {
     this.hasInitializedSmooth = false;
   }
 
-  /** 记录一次已触发的冷却后告警 */
+  /** 记录一次已触发的冷却后告警（ABSENT 离座单独计数，不计入六类体态/疲劳分布分母） */
   recordAlert(code) {
-    this.stats.alertCount += 1;
-    if (code && this.stats.byType[code] !== undefined) {
-      this.stats.byType[code] += 1;
+    if (!code || this.stats.byType[code] === undefined) return;
+    this.stats.byType[code] += 1;
+    if (POSTURE_ALERT_KEYS.includes(code)) {
+      this.stats.alertCount += 1;
     }
   }
 
@@ -286,7 +296,7 @@ export class FocusPostureAnalyzer {
       this.smooth.ear = this.smooth.ear * (1 - blinkAlpha) + rawFeatures.ear * blinkAlpha;
     }
 
-    // 启动前 12 帧稳定人脸自动静默校准（解决手机近距/电脑高角度默认基准不匹配问题）
+    // 启动前 10 帧稳定人脸自动静默校准（解决手机近距/电脑高角度默认基准不匹配问题）
     let justAutoCalibrated = false;
     if (allowAutoCalibrate && !this.baseline.calibrated) {
       // 只在睁眼状态采样，避免刚巧眨眼时采到闭眼 EAR
@@ -480,18 +490,22 @@ export class FocusPostureAnalyzer {
 
   /** 汇总本次会话健康报告数据 */
   buildReport(durationText, modeLabel) {
-    const breakdown = ['SLOUCH', 'TOO_CLOSE', 'TILT', 'DROWSY', 'YAWN', 'DISTRACTED'].map((code) => ({
+    const breakdown = POSTURE_ALERT_KEYS.map((code) => ({
       code,
       label: ALERT_META[code].label,
       color: ALERT_META[code].color,
       count: this.stats.byType[code] || 0,
     }));
 
+    const postureAlertCount = breakdown.reduce((sum, item) => sum + item.count, 0);
+    const absentCount = this.stats.byType.ABSENT || 0;
     const topIssue = [...breakdown].sort((a, b) => b.count - a.count)[0];
     const suggestions = [];
 
-    if (this.stats.alertCount === 0) {
+    if (postureAlertCount === 0 && absentCount === 0) {
       suggestions.push('本次监测期间体态与专注表现非常优秀，请继续保持每学习 45 分钟起身活动 5 分钟的习惯。');
+    } else if (postureAlertCount === 0 && absentCount > 0) {
+      suggestions.push(`本次未触发六类体态与疲劳异常提醒，另记录离开座位 ${absentCount} 次；返回座位后建议保持自然坐姿或手动重校基准。`);
     } else {
       if (topIssue && topIssue.count > 0) {
         suggestions.push(`本次最高频问题为「${topIssue.label}」（共 ${topIssue.count} 次），建议优先针对该项进行习惯纠正。`);
@@ -519,7 +533,8 @@ export class FocusPostureAnalyzer {
       modeLabel,
       avgScore: this.getAvgScore() || Math.round(this.smooth.score),
       focusRate: this.getFocusRate(),
-      alertCount: this.stats.alertCount,
+      alertCount: postureAlertCount,
+      absentCount,
       breakdown,
       suggestions,
     };

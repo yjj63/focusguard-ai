@@ -19,6 +19,12 @@ export function loadHistory() {
 export function saveHistoryRecord(report) {
   const list = loadHistory();
   const topIssue = [...report.breakdown].sort((a, b) => b.count - a.count)[0];
+  const absentCount = report.absentCount || 0;
+  const topIssueLabel = topIssue && topIssue.count > 0
+    ? topIssue.label
+    : absentCount > 0
+      ? `无体态异常（离座 ${absentCount} 次）`
+      : '无明显异常';
   const record = {
     id: Date.now(),
     time: report.generatedAt,
@@ -26,7 +32,8 @@ export function saveHistoryRecord(report) {
     avgScore: report.avgScore,
     focusRate: report.focusRate,
     alertCount: report.alertCount,
-    topIssue: topIssue && topIssue.count > 0 ? topIssue.label : '无明显异常',
+    absentCount,
+    topIssue: topIssueLabel,
     mode: report.modeLabel,
   };
   list.unshift(record);

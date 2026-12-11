@@ -665,3 +665,37 @@ body {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+.btn-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.48);
+  padding: 6px 13px;
+}
+.btn-github:hover {
+  border-color: var(--primary);
+  color: #38bdf8;
+  background: rgba(59, 130, 246, 0.14);
+}
+[data-theme="light"] .btn-github {
+  background: #ffffff;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+[data-theme="light"] .btn-github:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: #f0f9ff;
+}
+.footer a {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 600;
+}
+.footer a:hover {
+  text-decoration: underline;
+}

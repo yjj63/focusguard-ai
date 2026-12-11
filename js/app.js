@@ -670,7 +670,8 @@ function openHistoryModal() {
             <th>时长</th>
             <th>平均分</th>
             <th>专注率</th>
-            <th>提醒次数</th>
+            <th>体态/疲劳提醒</th>
+            <th>离座次数</th>
             <th>最高频问题</th>
           </tr>
         </thead>
@@ -682,6 +683,7 @@ function openHistoryModal() {
               <td><strong>${r.avgScore}</strong></td>
               <td>${r.focusRate}%</td>
               <td>${r.alertCount} 次</td>
+              <td>${r.absentCount || 0} 次</td>
               <td>${r.topIssue}</td>
             </tr>
           `).join('')}

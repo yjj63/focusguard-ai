@@ -153,7 +153,7 @@ export class FocusPostureAnalyzer {
   }
 
   /**
-   * 从 MediaPipe FaceLandmarker 478 维 3D 关键点与 Blendshapes 提取统一特征
+   * 从 MediaPipe FaceLandmarker 478 个三维人脸关键点与 Blendshapes 提取统一特征
    * 关键设计：
    * - Pitch：额头(10)→下巴(152)在 Y-Z 平面倾角（低头时额头前倾 z 减小、下巴后收 z 增大，严格为正）
    * - Yaw：右脸侧(234)→左脸侧(454)在 X-Z 平面倾角（与宽高比无关，左右转头严格对称）
